@@ -41,6 +41,9 @@ Required:
 - `EMAIL` (SMTP username/from address)
 - `EMAIL_PASS` (SMTP password)
 
+Optional: `STOCKLIST_PHOTO_URL` and `STOCKLIST_PHOTO_KEY`, see
+[Product photos](#product-photos-optional).
+
 Common Clerk routing variables (recommended):
 
 - `NEXT_PUBLIC_CLERK_SIGN_IN_URL`
@@ -113,6 +116,53 @@ Ryzen 7 9700X, 1599, 1799
 Intel Core:
 Core i7-14700K, 1799, 1999
 ```
+
+### Product photos (optional)
+
+On computers, products with a photo have an image button in the lists, and in
+their row once picked. It opens the photo. Phones and tablets show no buttons.
+
+**Automatic (recommended).** Set both on the server, in `.env.local`:
+
+- `STOCKLIST_PHOTO_URL` – the address shown in WordPress under **Tools > PC
+  Builder Links**
+- `STOCKLIST_PHOTO_KEY` – the key created there. Never commit it.
+
+The builder then asks Stocklist for changes at most once a minute, while people
+use it. Photo and price-list changes show after a page refresh.
+
+- The last good list is kept in `pricelist/stocklist-photos.json`, so photos
+  still work when Stocklist is down or the builder restarts.
+- An empty or broken list is ignored. A list over 20% smaller is ignored for 24
+  hours, in case it is a mistake. To accept it at once, delete that file and
+  restart.
+- A visitor waits one second at most for Stocklist.
+- Code: `services/stocklistPhotos.ts` (list), `services/productPhotos.ts`
+  (matching).
+
+**By hand.** Without those settings, or before the first list has arrived, the
+builder reads `pricelist/stocklist-saved-photos.csv`, with the columns
+`item_number`, `item_name`, `category`, `brand` and `photo_url`.
+
+**What needs a link.** After the price list or the photos change, the builder
+tells Stocklist how many products have a photo and which ones probably belong to
+an item under another name. Joon handles those in WordPress, under **Tools > PC
+Builder Links**. Only price-list names and item numbers are sent.
+
+- Matching is in `lib/photo-matching.ts`. If it isn't sure, no photo is shown.
+- It picks the Stocklist categories to search from the price-list file name. A
+  category it doesn't know searches everything.
+- Products whose names differ too much are linked by hand in WordPress, under
+  **Tools > PC Builder Links**. A link survives changes to the price, warranty
+  or specs in the product name. Nothing changes on this server. Without the
+  Stocklist link, `pricelist/photos.json` does the same:
+  `{"items": {"<price-list name>": "<item number>"}}`.
+- Item numbers and Stocklist names stay on the server. The browser gets photo
+  addresses only.
+- Each photo is two square files, `<key>-200.webp` and `<key>-500.webp`. The
+  browser loads them only when they are shown.
+- If a list or file is missing or invalid, the builder works without it.
+- Photo addresses are never saved in quotes.
 
 ### Quotes (`data/<id>.json`)
 
