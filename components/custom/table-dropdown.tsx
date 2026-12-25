@@ -15,6 +15,7 @@ import {
 import { cn, containsSearchTerm } from "@/lib/utils";
 import { ProductItemSelectionData, useUserSelected } from "@/lib/zus-store";
 import React from "react";
+import { keepListOpen, ProductPhotoButton } from "./product-photo";
 
 type Props = {
   data: ProductItemSelectionData;
@@ -104,6 +105,8 @@ export default function TableDropdown({ data, disabledKeys }: Props) {
           align="start"
           side="bottom"
           avoidCollisions={false}
+          onEscapeKeyDown={keepListOpen}
+          onInteractOutside={keepListOpen}
         >
           <Command className="bg-white text-black" shouldFilter={false} loop>
             <CommandInput
@@ -173,6 +176,10 @@ export default function TableDropdown({ data, disabledKeys }: Props) {
                           {Number(selectedProductId) === item.product_id && (
                             <p className="text-[12px]">{` (x)`}</p>
                           )}
+                          <ProductPhotoButton
+                            productName={item.product_name}
+                            place="list"
+                          />
                         </div>
                       )}{" "}
                     </CommandItem>
@@ -182,6 +189,10 @@ export default function TableDropdown({ data, disabledKeys }: Props) {
           </Command>
         </PopoverContent>
       </Popover>
+      <ProductPhotoButton
+        productName={selectedProduct?.product_name}
+        place="row"
+      />
     </>
   );
 }
