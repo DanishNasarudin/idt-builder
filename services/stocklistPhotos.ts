@@ -26,6 +26,8 @@ export type StocklistPhotos = {
 export type StocklistReport = {
   total: number;
   withPhoto: number;
+  /** Products that need a photo: price-list category and names. */
+  missing: [string, string[]][];
   /** Hand-made links whose product is no longer on the price list. */
   unusedLinks: string[];
   /** Price-list name and the item number it may belong to. */
@@ -34,7 +36,7 @@ export type StocklistReport = {
 
 const FILE = "stocklist-photos.json";
 const CHECK_EVERY = 60_000;
-/** A visitor waits this long at most; the check then finishes by itself. */
+/** Without any list yet, wait this long at most; the check then finishes by itself. */
 const VISITOR_WAIT = 1_000;
 const REQUEST_TIMEOUT = 15_000;
 const MAX_BYTES = 5_000_000;
@@ -266,7 +268,8 @@ export async function getStocklistPhotos(): Promise<StocklistPhotos | null> {
       state.running = null;
     });
   }
-  if (state.running) {
+  // With a list, a check never holds anyone up; the next request gets the result.
+  if (state.running && !state.list) {
     let timer: NodeJS.Timeout | undefined;
     await Promise.race([
       state.running,

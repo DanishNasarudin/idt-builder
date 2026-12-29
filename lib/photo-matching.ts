@@ -6,8 +6,8 @@
  *
  * A wrong photo is worse than none. A part number in the price-list name
  * decides by itself. Otherwise every word that isn't known to be harmless must
- * be on both sides, and colour, size, Wi-Fi and memory type must not
- * contradict each other. When two photos fit equally well, neither is used.
+ * be on both sides, and colour, size, Wi-Fi, memory type and efficiency rating
+ * must not contradict each other. When two photos fit equally well, neither is used.
  *
  * Add spellings to the tables below. Don't loosen the comparison itself.
  */
@@ -62,6 +62,7 @@ const SPELLINGS: [RegExp, string][] = [
   [/\bWF ?(\d)(?!E)\b/g, "WF$1"],
   [/\bWI-?FI\b/g, "WIFI"],
   [/\b(WIFI|WF|W) ?([67])(E?)\b(?!\d)/g, "WIFI$2$3"],
+  [/\bNON[ -]?A?-?RGB\b/g, " "],
   [/\bDRGB\b|\bA-RGB\b/g, "ARGB"],
   [/\bAROUS\b/g, "AORUS"],
   [/\bNX SNOW\b/g, "NXSNOW"],
@@ -126,12 +127,12 @@ const wordSet = (text: string) => new Set(text.trim().split(/\s+/));
 /** Never tell two products apart. */
 const HARMLESS = wordSet(`
   GEFORCE RADEON NVIDIA AMD INTEL GDDR5 GDDR6 GDDR6X GDDR7 DDR6 DDR7 CPU
-  COOLER LIQUID AIO AIR COOLING CASE CASING CHASSIS MID TOWER MIDTOWER FAN FANS
+  COOLER LIQUID AIO COOLING CASE CASING CHASSIS MID TOWER MIDTOWER FAN FANS
   PWM PSU POWER SUPPLY GOLD BRONZE PLATINUM TITANIUM 80 FULL MODULAR FULLY ATX
   MATX ITX KEYBOARD MOUSE HEADSET MOUSEPAD PAD WIRED MECHANICAL SSD HDD NVME
   M.2 PCIE SATA 2.5 3.5 NEW LIMITED PROMO THE WITH AND FOR DRAGON EDITION
   PROCESSOR TRAY BOX MOTHERBOARD CSM COMBO SPEAKER WEBCAM MONITOR ROG MAG MPG
-  MEG ESPORT ESPORTS GRAPHIC GRAPHICS CARD 120MM 140MM VIDEO DESK CHAIR RGB
+  MEG ESPORT ESPORTS GRAPHIC GRAPHICS CARD 120MM 140MM VIDEO DESK CHAIR
   SERIES 3.1 5.1 5.0 4.0 3X ICUE LINK MATTE DESIGN TINT COLOR WITHOUT IGPU
   YEARS USB STEREO`);
 
@@ -140,6 +141,7 @@ const EXTRA_IN_PRICE_LIST: Record<string, Set<string>> = {
   ACCESSORIES: wordSet("THERMAL UNIVERSAL MOUNT GAMING"),
   AIO: wordSet("FANLESS"),
   CASING: wordSet("FRAME RS MODULAR 1X F120Q"),
+  COOLER: wordSet("AIR"),
   CPU: wordSet("CORE"),
   FAN: wordSet("CABLE SPLITTER SWAP PACK1"),
   NETWORKING: wordSet("ARCHER WIRELESS"),
@@ -154,6 +156,7 @@ const EXTRA_IN_PRICE_LIST: Record<string, Set<string>> = {
 /** Harmless when only Stocklist says it, by Stocklist category. */
 const EXTRA_IN_STOCKLIST: Record<string, RegExp> = {
   CASING: /^(\d?X?A?R?G?B?FANS?|\d+X|GLASS|FRAME|RS|NON)$/,
+  COOLER: /^AIR$/,
   CPU: /^10$/,
   FAN: /^PACK1$/,
   NETWORKING: /^(TL|AC\d+|WIFI)$/,
@@ -169,6 +172,25 @@ type ProductName = { raw: string; core: string[]; spec: string[] };
 
 const isColour = (word: string) => word === "BLACK" || word === "WHITE";
 const isCapacity = (word: string) => /^\d+(GB|TB)$/.test(word);
+
+/** Harmless when left out, but two different ones are two products. */
+const EITHER_OR = [
+  wordSet("BRONZE SILVER GOLD PLATINUM TITANIUM"),
+  wordSet("120MM 140MM"),
+];
+
+function eitherOrContradicts(product: string[], stock: string[]): boolean {
+  return EITHER_OR.some((group) => {
+    const ours = product.filter((word) => group.has(word));
+    const theirs = stock.filter((word) => group.has(word));
+    return (
+      ours.length > 0 &&
+      theirs.length > 0 &&
+      !theirs.some((word) => ours.includes(word))
+    );
+  });
+}
+
 const isHarmless = (word: string) =>
   HARMLESS.has(word) ||
   isCapacity(word) ||
@@ -227,6 +249,19 @@ function parseProduct(raw: string): ProductName {
 /** The name without specs, warranty or price, which change more often. */
 export const productCore = (productName: string): string =>
   parseProduct(productName).core.join(" ");
+
+const VARIANT = wordSet(`
+  BLACK WHITE GRAY SILVER GOLD PINK RED ORANGE YELLOW GREEN BLUE PURPLE BROWN
+  BRONZE PLATINUM TITANIUM RGB ARGB WIRED WIRELESS DDR3 DDR4 DDR5`);
+
+/** Colour, capacity and such, also from the specs: they mean another product. */
+export function productVariant(productName: string): string {
+  const { core, spec } = parseProduct(productName);
+  const words = [...core, ...spec].filter(
+    (word) => VARIANT.has(word) || isCapacity(word) || /^WIFI/.test(word)
+  );
+  return Array.from(new Set(words)).sort().join(" ");
+}
 
 const compact = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
@@ -383,6 +418,8 @@ function compare(product: ProductName, entry: StockEntry): Score | null {
   ) {
     return null;
   }
+
+  if (eitherOrContradicts([...core, ...spec], words)) return null;
 
   const ownMemory = memoryIn(core) ?? memoryIn(spec);
   const stockMemory = memoryIn(words);

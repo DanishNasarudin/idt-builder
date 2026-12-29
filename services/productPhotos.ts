@@ -1,6 +1,7 @@
 import {
   createPhotoMatcher,
   productCore,
+  productVariant,
   StockPhoto,
   suggestPhotos,
 } from "@/lib/photo-matching";
@@ -113,18 +114,20 @@ function parseOverrides(text: string): {
 /**
  * Names often hold the normal price, warranty or specs: "GSK750 V2 (.../N/P:
  * RM599)". When those change, the link still belongs to the product, as long as
- * only one product and one unused link share the rest of the name.
+ * only one product and one unused link share the rest of the name, and colour,
+ * capacity and the like, which can be in the specs, are the same.
  */
 function followRenamedProducts(
   linkNames: Map<string, string>,
   productNames: string[]
 ): Map<string, string> {
   const onList = new Set(productNames.map(photoNameKey));
-  const byCore = new Map<string, { links: string[]; products: Set<string> }>();
+  type Group = { links: string[]; products: Map<string, string> };
+  const byCore = new Map<string, Group>();
   for (const [name, productName] of Array.from(linkNames)) {
     if (onList.has(name)) continue;
     const core = productCore(productName);
-    const group = byCore.get(core) ?? { links: [], products: new Set() };
+    const group: Group = byCore.get(core) ?? { links: [], products: new Map() };
     group.links.push(name);
     if (core) byCore.set(core, group);
   }
@@ -133,12 +136,15 @@ function followRenamedProducts(
   for (const productName of productNames) {
     byCore
       .get(productCore(productName))
-      ?.products.add(photoNameKey(productName));
+      ?.products.set(photoNameKey(productName), productName);
   }
   for (const { links, products } of Array.from(byCore.values())) {
     if (links.length !== 1 || products.size !== 1) continue;
-    const [product] = Array.from(products);
-    if (!linkNames.has(product)) renamed.set(product, links[0]);
+    const [[product, productName]] = Array.from(products);
+    const linkedName = linkNames.get(links[0]) ?? links[0];
+    if (linkNames.has(product)) continue;
+    if (productVariant(productName) !== productVariant(linkedName)) continue;
+    renamed.set(product, links[0]);
   }
   return renamed;
 }
@@ -149,7 +155,7 @@ function followRenamedProducts(
  * broken list means "no photos", never a broken builder page.
  *
  * Server only, on purpose without "use server". The browser gets the photos in
- * use, without Stocklist names or item numbers.
+ * use (app/api/product-photos), without Stocklist names or item numbers.
  */
 async function findPhotos(priceList: CategoryType[]): Promise<ProductPhotos> {
   const [stocklist, overridesText] = await Promise.all([
@@ -216,7 +222,8 @@ async function findPhotos(priceList: CategoryType[]): Promise<ProductPhotos> {
         items[name] = key;
         used.add(key);
         withPhoto += 1;
-      } else if (link === undefined) {
+      } else if (link !== "") {
+        // "" means: never show a photo.
         missing.push({ name: productName, category });
       }
     }
@@ -230,6 +237,12 @@ async function findPhotos(priceList: CategoryType[]): Promise<ProductPhotos> {
     sendPhotoReport(() => ({
       total,
       withPhoto,
+      missing: names.map(({ category }) => [
+        category,
+        missing
+          .filter((product) => product.category === category)
+          .map(({ name }) => name),
+      ]),
       unusedLinks: Array.from(linkNames.values()),
       // A photo that nothing uses is the best sign of a name that differs.
       suggestions: suggestPhotos(

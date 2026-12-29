@@ -129,14 +129,16 @@ their row once picked. It opens the photo. Phones and tablets show no buttons.
 - `STOCKLIST_PHOTO_KEY` – the key created there. Never commit it.
 
 The builder then asks Stocklist for changes at most once a minute, while people
-use it. Photo and price-list changes show after a page refresh.
+use it. A photo change shows after a minute and a page refresh; sometimes it takes
+a second refresh, because the first one starts the check.
 
 - The last good list is kept in `pricelist/stocklist-photos.json`, so photos
   still work when Stocklist is down or the builder restarts.
 - An empty or broken list is ignored. A list over 20% smaller is ignored for 24
   hours, in case it is a mistake. To accept it at once, delete that file and
   restart.
-- A visitor waits one second at most for Stocklist.
+- The page never waits for Stocklist. Computers load the photo addresses after the
+  page, from `/api/product-photos`; phones don't load them.
 - Code: `services/stocklistPhotos.ts` (list), `services/productPhotos.ts`
   (matching).
 
@@ -145,16 +147,17 @@ builder reads `pricelist/stocklist-saved-photos.csv`, with the columns
 `item_number`, `item_name`, `category`, `brand` and `photo_url`.
 
 **What needs a link.** After the price list or the photos change, the builder
-tells Stocklist how many products have a photo and which ones probably belong to
-an item under another name. Joon handles those in WordPress, under **Tools > PC
+tells Stocklist which products have no photo, and which of them probably belong
+to an item under another name. Joon handles those in WordPress, under **Tools > PC
 Builder Links**. Only price-list names and item numbers are sent.
 
-- Matching is in `lib/photo-matching.ts`. If it isn't sure, no photo is shown.
+- Matching is in `lib/photo-matching.ts`. If it isn't sure, no photo is shown. For
+  example, RGB must be in both names or in neither.
 - It picks the Stocklist categories to search from the price-list file name. A
   category it doesn't know searches everything.
 - Products whose names differ too much are linked by hand in WordPress, under
   **Tools > PC Builder Links**. A link survives changes to the price, warranty
-  or specs in the product name. Nothing changes on this server. Without the
+  or specs in the product name, but not of colour or capacity. Nothing changes on this server. Without the
   Stocklist link, `pricelist/photos.json` does the same:
   `{"items": {"<price-list name>": "<item number>"}}`.
 - Item numbers and Stocklist names stay on the server. The browser gets photo

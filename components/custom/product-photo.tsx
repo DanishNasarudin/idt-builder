@@ -18,18 +18,29 @@ import { useMediaQuery } from "usehooks-ts";
 
 const PhotosContext = React.createContext<ProductPhotos>(NO_PRODUCT_PHOTOS);
 
-/** Phones and tablets have no room for the buttons, so they get no photos. */
+/**
+ * Phones and tablets have no room for the buttons, so only computers load the
+ * photo addresses, after the page. Without them there are just no buttons.
+ */
 export function ProductPhotosProvider({
-  photos,
   children,
 }: {
-  photos: ProductPhotos;
   children: React.ReactNode;
 }) {
+  const [photos, setPhotos] = React.useState(NO_PRODUCT_PHOTOS);
   const isDesktop = useMediaQuery(
     "(hover: hover) and (pointer: fine) and (min-width: 768px)",
     { initializeWithValue: false }
   );
+  React.useEffect(() => {
+    if (!isDesktop) return;
+    const controller = new AbortController();
+    fetch("/api/product-photos", { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : NO_PRODUCT_PHOTOS))
+      .then(setPhotos)
+      .catch(() => {});
+    return () => controller.abort();
+  }, [isDesktop]);
   return (
     <PhotosContext.Provider value={isDesktop ? photos : NO_PRODUCT_PHOTOS}>
       {children}

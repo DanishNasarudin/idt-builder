@@ -8,7 +8,6 @@ import { ProductPhotosProvider } from "../components/custom/product-photo";
 import TableForm from "../components/custom/table-form";
 import TableSearch from "../components/custom/table-search";
 import { isQuoteDataNotFoundError, readData } from "../services/textDbActions";
-import { getProductPhotos } from "../services/productPhotos";
 import {
   CategoryType,
   getAllPriceList,
@@ -68,18 +67,17 @@ const Home = cache(async ({ searchParams }: Props) => {
   const lastUpdated =
     timeUpdatedGMT8 != null
       ? timeUpdatedGMT8.toLocaleString("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-        timeZone: "GMT",
-      })
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true,
+          timeZone: "GMT",
+        })
       : "";
 
   const dataPriceList: CategoryType[] = await getAllPriceList();
-  const productPhotos = await getProductPhotos(dataPriceList);
 
   const dataFormList: ProductItemSelectionData[] = dataPriceList.map((item) => {
     return {
@@ -117,8 +115,10 @@ const Home = cache(async ({ searchParams }: Props) => {
       <SpreadsheetSidePosters>
         <div className="flex flex-col items-center gap-4 pt-4">
           <h2>Choose your parts</h2>
-          <p className="text-zinc-400">Price list last updated: {lastUpdated}</p>
-          <ProductPhotosProvider photos={productPhotos}>
+          <p className="text-zinc-400">
+            Price list last updated: {lastUpdated}
+          </p>
+          <ProductPhotosProvider>
             <TableSearch data={flattenSearchData(dataPriceList)} />
             <TableForm data={dataFormList} dataToEdit={dataToEdit} />
           </ProductPhotosProvider>
