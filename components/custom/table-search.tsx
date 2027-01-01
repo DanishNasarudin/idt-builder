@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { useUserSelected } from "@/lib/zus-store";
 import React from "react";
 import { ProductTypeSearch } from "../../app/page";
+import { keepListOpen, ProductPhotoButton } from "./product-photo";
 
 type Props = {
   data: ProductTypeSearch;
@@ -115,6 +116,8 @@ export default function TableSearch({ data }: Props) {
           align="start"
           side="bottom"
           avoidCollisions={false}
+          onEscapeKeyDown={keepListOpen}
+          onInteractOutside={keepListOpen}
         >
           <Command
             className="bg-white text-black max-w-[90vw]"
@@ -170,6 +173,10 @@ export default function TableSearch({ data }: Props) {
                           >
                             RM{item.dis_price}
                           </p>
+                          <ProductPhotoButton
+                            productName={item.product_name}
+                            place="list"
+                          />
                         </div>
                       )}
                     </CommandItem>

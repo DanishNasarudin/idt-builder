@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import Hero from "../components/custom/hero";
 import Offers from "../components/custom/offers";
+import { ProductPhotosProvider } from "../components/custom/product-photo";
 import TableForm from "../components/custom/table-form";
 import TableSearch from "../components/custom/table-search";
 import { isQuoteDataNotFoundError, readData } from "../services/textDbActions";
@@ -66,14 +67,14 @@ const Home = cache(async ({ searchParams }: Props) => {
   const lastUpdated =
     timeUpdatedGMT8 != null
       ? timeUpdatedGMT8.toLocaleString("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-        timeZone: "GMT",
-      })
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true,
+          timeZone: "GMT",
+        })
       : "";
 
   const dataPriceList: CategoryType[] = await getAllPriceList();
@@ -114,9 +115,13 @@ const Home = cache(async ({ searchParams }: Props) => {
       <SpreadsheetSidePosters>
         <div className="flex flex-col items-center gap-4 pt-4">
           <h2>Choose your parts</h2>
-          <p className="text-zinc-400">Price list last updated: {lastUpdated}</p>
-          <TableSearch data={flattenSearchData(dataPriceList)} />
-          <TableForm data={dataFormList} dataToEdit={dataToEdit} />
+          <p className="text-zinc-400">
+            Price list last updated: {lastUpdated}
+          </p>
+          <ProductPhotosProvider>
+            <TableSearch data={flattenSearchData(dataPriceList)} />
+            <TableForm data={dataFormList} dataToEdit={dataToEdit} />
+          </ProductPhotosProvider>
           <section className="h-[100px] sm:h-[300px]" />
         </div>
       </SpreadsheetSidePosters>

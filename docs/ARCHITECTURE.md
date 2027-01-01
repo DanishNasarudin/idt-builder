@@ -56,6 +56,8 @@ Current route responsibilities:
 The app currently uses filesystem-backed data:
 
 - `pricelist/*.txt` is the product catalog.
+- `pricelist/stocklist-photos.json` (optional) is the last photo list read from
+  Stocklist, matched to products on the server.
 - `data/<quote-id>.json` is quote storage.
 
 The main builder flow is:
